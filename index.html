@@ -1,0 +1,1404 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>価値観ピッタリ・グラデーション（クラス通信版）</title>
+  <!-- 端末間リアルタイム通信用ライブラリ（サーバー不要P2P） -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #eef6ff 0%, #fff8ee 100%);
+      margin: 0;
+      padding: 16px;
+      color: #263238;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .app-container {
+      width: 100%;
+      max-width: 900px;
+      background: #ffffff;
+      border-radius: 24px;
+      box-shadow: 0 10px 30px rgba(0, 40, 100, 0.08);
+      padding: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      border-bottom: 2px solid #f0f4f8;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+    .header-title-area {
+      display: flex;
+      flex-direction: column;
+    }
+    .badge-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .badge {
+      background: #e3f2fd;
+      color: #1565c0;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 20px;
+    }
+    .badge-room {
+      background: #e8f5e9;
+      color: #2e7d32;
+      font-weight: 800;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      display: none;
+    }
+    h1 {
+      font-size: 21px;
+      margin: 0;
+      font-weight: 800;
+      color: #1a237e;
+    }
+    .timer-box {
+      background: #fff3e0;
+      color: #e65100;
+      font-weight: 800;
+      font-size: 17px;
+      padding: 8px 16px;
+      border-radius: 14px;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 画面切り替え */
+    .screen {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .screen.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 役割選択（スタート画面） */
+    .role-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 20px 0;
+    }
+    @media (max-width: 600px) {
+      .role-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .role-card {
+      border: 2.5px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 24px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: #fafcff;
+    }
+    .role-card:hover {
+      border-color: #2196f3;
+      transform: translateY(-2px);
+      box-shadow: 0 6px 18px rgba(33, 150, 243, 0.12);
+    }
+    .role-card.teacher {
+      background: #fffdf7;
+    }
+    .role-card.teacher:hover {
+      border-color: #ff9800;
+      box-shadow: 0 6px 18px rgba(255, 152, 0, 0.12);
+    }
+    .role-icon {
+      font-size: 46px;
+      margin-bottom: 10px;
+    }
+    .role-title {
+      font-size: 20px;
+      font-weight: 800;
+      margin-bottom: 8px;
+      color: #1e293b;
+    }
+    .role-desc {
+      font-size: 13px;
+      color: #64748b;
+      line-height: 1.5;
+    }
+
+    /* フォーム要素 */
+    .form-group {
+      margin-bottom: 18px;
+      text-align: left;
+    }
+    .form-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 800;
+      color: #37474f;
+      margin-bottom: 8px;
+    }
+    .text-input {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 2px solid #cfd8dc;
+      font-size: 18px;
+      font-weight: 700;
+      color: #1e293b;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+      transition: border-color 0.2s;
+    }
+    .text-input:focus {
+      border-color: #2196f3;
+    }
+    .group-selector {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+    .group-btn {
+      padding: 14px 8px;
+      border-radius: 14px;
+      border: 2px solid #cfd8dc;
+      background: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      color: #455a64;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .group-btn.selected {
+      border-color: #2196f3;
+      background: #e3f2fd;
+      color: #0d47a1;
+      transform: scale(1.03);
+    }
+
+    /* ボタン共通 */
+    .primary-btn {
+      width: 100%;
+      padding: 16px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(33, 150, 243, 0.3);
+      transition: transform 0.1s;
+    }
+    .primary-btn:active {
+      transform: scale(0.98);
+    }
+    .primary-btn:disabled {
+      background: #b0bec5;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+    .teacher-btn {
+      background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+      box-shadow: 0 4px 12px rgba(255, 152, 0, 0.3);
+    }
+    .secondary-btn {
+      padding: 12px 18px;
+      border-radius: 12px;
+      border: 2px solid #cfd8dc;
+      background: #ffffff;
+      color: #455a64;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 先生用ダッシュボード */
+    .room-code-banner {
+      background: linear-gradient(135deg, #1a237e 0%, #283593 100%);
+      color: #ffffff;
+      border-radius: 18px;
+      padding: 18px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .room-code-num {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 6px;
+      color: #ffeb3b;
+      background: rgba(255,255,255,0.12);
+      padding: 4px 16px;
+      border-radius: 12px;
+    }
+    .teacher-groups-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 700px) {
+      .teacher-groups-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .t-group-card {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 14px;
+      padding: 12px;
+      min-height: 110px;
+    }
+    .t-group-card.active-group {
+      border-color: #4caf50;
+      background: #f1f8e9;
+    }
+    .t-group-header {
+      display: flex;
+      justify-content: space-between;
+      font-weight: 800;
+      font-size: 14px;
+      margin-bottom: 8px;
+      color: #1e293b;
+    }
+    .t-member-tag {
+      display: inline-block;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      margin: 2px;
+    }
+    .t-member-tag.done {
+      background: #2196f3;
+      color: #fff;
+      border-color: #2196f3;
+    }
+
+    /* 待機室・メンバー表示 */
+    .lobby-box {
+      background: #f8fafc;
+      border: 2px solid #e2e8f0;
+      border-radius: 18px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .member-chips {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin: 16px 0;
+    }
+    .member-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 16px;
+      border-radius: 30px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 15px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.1);
+    }
+
+    /* お題カード */
+    .topic-card {
+      background: linear-gradient(135deg, #fffde7 0%, #fff9c4 100%);
+      border: 2px solid #fbc02d;
+      border-radius: 18px;
+      padding: 18px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .topic-label {
+      font-size: 12px;
+      font-weight: 800;
+      color: #f57f17;
+      margin-bottom: 6px;
+      display: block;
+    }
+    .topic-text {
+      font-size: 20px;
+      font-weight: 800;
+      color: #212121;
+      line-height: 1.4;
+      margin-bottom: 12px;
+    }
+    .scale-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 800;
+      background: rgba(255,255,255,0.85);
+      padding: 8px 14px;
+      border-radius: 10px;
+      gap: 8px;
+    }
+    .scale-left { color: #1565c0; text-align: left; }
+    .scale-right { color: #d84315; text-align: right; }
+
+    /* スライダー入力 */
+    .slider-panel {
+      background: #f8fafc;
+      border: 2px solid #cbd5e1;
+      border-radius: 18px;
+      padding: 22px 18px;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+    .slider-value-display {
+      font-size: 46px;
+      font-weight: 900;
+      color: #1976d2;
+      line-height: 1.1;
+    }
+    .slider-comment {
+      font-size: 15px;
+      font-weight: 700;
+      color: #607d8b;
+      margin: 6px 0 18px;
+    }
+    input[type="range"] {
+      width: 100%;
+      height: 14px;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #42a5f5 0%, #ffee58 50%, #ff7043 100%);
+      outline: none;
+      -webkit-appearance: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 4px solid #1976d2;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+      cursor: pointer;
+    }
+    .scale-numbers {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 6px 0;
+      font-size: 13px;
+      font-weight: 800;
+      color: #78909c;
+    }
+    .answer-status-bar {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+    }
+    .status-pill {
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 20px;
+      background: #e2e8f0;
+      color: #64748b;
+    }
+    .status-pill.ready {
+      background: #4caf50;
+      color: #ffffff;
+    }
+
+    /* 数直線表示 */
+    .number-line-container {
+      background: #f8fafc;
+      border-radius: 18px;
+      padding: 20px 16px 14px;
+      margin-bottom: 16px;
+      border: 2px solid #e2e8f0;
+    }
+    .pins-stage {
+      position: relative;
+      height: 145px;
+      margin: 0 26px;
+    }
+    .pin-item {
+      position: absolute;
+      bottom: 8px;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: all 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .pin-bubble {
+      padding: 4px 10px;
+      border-radius: 12px;
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+      margin-bottom: 4px;
+    }
+    .pin-score {
+      font-size: 14px;
+      font-weight: 900;
+      background: #fff;
+      color: #263238;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid currentColor;
+    }
+    .axis-bar {
+      height: 10px;
+      background: linear-gradient(90deg, #42a5f5 0%, #ffee58 50%, #ff7043 100%);
+      border-radius: 6px;
+      margin: 0 26px;
+    }
+    .axis-ticks {
+      display: flex;
+      justify-content: space-between;
+      margin: 6px 26px 0;
+      font-size: 12px;
+      font-weight: 800;
+      color: #64748b;
+    }
+
+    /* 2段階・対話ミッションボックス */
+    .mission-card {
+      background: #f1f8e9;
+      border: 2px solid #81c784;
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .mission-step-badge {
+      display: inline-block;
+      background: #2e7d32;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+    .mission-step-badge.step2 {
+      background: #ef6c00;
+    }
+    .mission-step-badge.step3 {
+      background: #6a1b9a;
+    }
+    .mission-main-text {
+      font-size: 17px;
+      font-weight: 800;
+      color: #1b5e20;
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+    .speech-hint-box {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #37474f;
+      border-left: 4px solid #66bb6a;
+      margin-bottom: 12px;
+    }
+    .mission-next-btn {
+      background: #2e7d32;
+      color: #ffffff;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* リアルタイム共感スタンプ */
+    .stamp-bar {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+    .stamp-btn {
+      background: #ffffff;
+      border: 2px solid #e0e0e0;
+      border-radius: 30px;
+      padding: 10px 18px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.1s;
+    }
+    .stamp-btn:active {
+      transform: scale(0.9);
+    }
+    .stamp-count {
+      background: #ff4081;
+      color: #fff;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 10px;
+    }
+
+    /* 画面に舞うスタンプ */
+    .floating-emoji {
+      position: fixed;
+      font-size: 28px;
+      font-weight: 800;
+      background: rgba(255,255,255,0.92);
+      padding: 6px 14px;
+      border-radius: 30px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      pointer-events: none;
+      animation: floatUp 1.5s ease-out forwards;
+      z-index: 999;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0) scale(0.85); }
+      100% { opacity: 0; transform: translateY(-150px) scale(1.15); }
+    }
+
+    .error-msg {
+      color: #d32f2f;
+      font-size: 14px;
+      font-weight: 700;
+      margin-top: 8px;
+      min-height: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="app-container">
+  <header>
+    <div class="header-title-area">
+      <div class="badge-row">
+        <span class="badge">5年生 対話ゲーム①</span>
+        <span class="badge-room" id="header-room-badge"></span>
+      </div>
+      <h1>🌈 価値観ピッタリ・グラデーション</h1>
+    </div>
+    <div class="timer-box" id="timer-display">⏱ 04:00</div>
+  </header>
+
+  <!-- 画面1：先生 / 児童 選択画面 -->
+  <div class="screen active" id="screen-role">
+    <p style="text-align:center; font-size:15px; color:#546e7a; font-weight:700; margin-top:4px;">
+      1人1台の端末でつないで、班のみんなと話し合おう！
+    </p>
+    <div class="role-grid">
+      <div class="role-card teacher" onclick="selectTeacherRole()">
+        <div class="role-icon">🧑‍🏫</div>
+        <div class="role-title">先生（部屋をつくる）</div>
+        <div class="role-desc">
+          クラスの部屋（4桁の合言葉）を作成し、<br>
+          1班〜8班の参加状況や進行を管理します。
+        </div>
+      </div>
+      <div class="role-card" onclick="selectStudentRole()">
+        <div class="role-icon">🎒</div>
+        <div class="role-title">児童（班に入る）</div>
+        <div class="role-desc">
+          先生から聞いた「4桁の合言葉」と<br>
+          「自分の班・名前」を入れて参加します。
+        </div>
+      </div>
+    </div>
+
+    <div style="text-align:center; margin-top:12px;">
+      <button class="secondary-btn" onclick="startSoloDemoMode()">
+        🔍 1人だけで動きを試す（デモモード）
+      </button>
+    </div>
+  </div>
+
+  <!-- 画面2A：先生用ダッシュボード -->
+  <div class="screen" id="screen-teacher">
+    <div class="room-code-banner">
+      <div>
+        <div style="font-size:13px; opacity:0.85; font-weight:700;">黒板にこの4桁の合言葉を書いてください</div>
+        <div style="font-size:18px; font-weight:800; margin-top:4px;" id="teacher-status-text">部屋を作成中...</div>
+      </div>
+      <div class="room-code-num" id="teacher-room-code">----</div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <span style="font-weight:800; font-size:15px;">📋 班ごとの参加状況（1班〜8班）</span>
+      <span style="font-size:13px; color:#64748b; font-weight:700;" id="teacher-total-count">参加人数：0人</span>
+    </div>
+
+    <div class="teacher-groups-grid" id="teacher-groups-grid"></div>
+
+    <div style="background:#f8fafc; padding:16px; border-radius:16px; border:1.5px solid #e2e8f0; margin-bottom:14px;">
+      <div style="font-size:13px; font-weight:800; color:#455a64; margin-bottom:6px;">現在クラス全体に配信中のお題：</div>
+      <div style="font-size:17px; font-weight:800; color:#1a237e;" id="teacher-current-topic"></div>
+    </div>
+
+    <div style="display:flex; gap:12px;">
+      <button class="secondary-btn" onclick="location.reload()">終了して戻る</button>
+      <button class="primary-btn teacher-btn" style="flex:1;" onclick="teacherChangeTopic()">
+        🔄 クラス全員に「新しいお題」を送る
+      </button>
+    </div>
+  </div>
+
+  <!-- 画面2B：児童用 入室フォーム -->
+  <div class="screen" id="screen-join">
+    <div class="form-group">
+      <label class="form-label">① 先生から聞いた「4桁の合言葉」</label>
+      <input class="text-input" id="join-room-code" type="tel" maxlength="4" placeholder="例：1234" style="font-size:24px; letter-spacing:4px; text-align:center;">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">② 自分の班をえらぼう</label>
+      <div class="group-selector" id="group-selector"></div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">③ 自分の名前を入力しよう</label>
+      <input class="text-input" id="join-player-name" type="text" maxlength="10" placeholder="例：あきと">
+    </div>
+
+    <div class="error-msg" id="join-error-msg"></div>
+
+    <div style="display:flex; gap:12px; margin-top:10px;">
+      <button class="secondary-btn" onclick="showScreen('screen-role')">もどる</button>
+      <button class="primary-btn" id="join-submit-btn" style="flex:1;" onclick="joinRoom()">班の部屋に入る！</button>
+    </div>
+  </div>
+
+  <!-- 画面3：班の待機ロビー -->
+  <div class="screen" id="screen-lobby">
+    <div class="lobby-box">
+      <div style="font-size:14px; font-weight:800; color:#1565c0;" id="lobby-group-title">1班の部屋</div>
+      <div style="font-size:20px; font-weight:800; margin-top:6px;">班のメンバーが集まるのを待っています…</div>
+      <div class="member-chips" id="lobby-member-list"></div>
+      <div style="font-size:13px; color:#64748b; font-weight:700;">
+        ※2〜4人そろったら、だれか1人が下のボタンを押してスタートしよう！
+      </div>
+    </div>
+
+    <button class="primary-btn" id="lobby-start-btn" onclick="requestStartRound()">
+      班のみんなでスタートする！🚀
+    </button>
+  </div>
+
+  <!-- 画面4：自分の端末で秘密のスライダー選択 -->
+  <div class="screen" id="screen-input">
+    <div class="topic-card">
+      <span class="topic-label">今回のお題</span>
+      <div class="topic-text" id="topic-text-input"></div>
+      <div class="scale-labels">
+        <span class="scale-left" id="scale-left-input"></span>
+        <span class="scale-right" id="scale-right-input"></span>
+      </div>
+    </div>
+
+    <div class="slider-panel">
+      <div style="font-size:14px; font-weight:800; color:#37474f; margin-bottom:4px;">
+        自分の考えに近い数字をえらぼう（ほかの人には見えません）
+      </div>
+      <div class="slider-value-display" id="slider-val">5</div>
+      <div class="slider-comment" id="slider-comment">ちょうど真ん中くらい！</div>
+      <input type="range" id="value-slider" min="1" max="10" value="5" oninput="updateSlider(this.value)">
+      <div class="scale-numbers">
+        <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+        <span>6</span><span>7</span><span>8</span><span>9</span><span>10</span>
+      </div>
+
+      <div class="answer-status-bar" id="answer-status-bar"></div>
+    </div>
+
+    <button class="primary-btn" id="submit-score-btn" onclick="submitMyScore()">
+      この数字で決定する！
+    </button>
+  </div>
+
+  <!-- 画面5：全員オープン＆2段階対話ミッション画面 -->
+  <div class="screen" id="screen-reveal">
+    <div class="topic-card" style="padding:12px 16px; margin-bottom:14px;">
+      <div class="topic-text" id="topic-text-reveal" style="font-size:18px; margin-bottom:8px;"></div>
+      <div class="scale-labels">
+        <span class="scale-left" id="scale-left-reveal"></span>
+        <span class="scale-right" id="scale-right-reveal"></span>
+      </div>
+    </div>
+
+    <div class="number-line-container">
+      <div class="pins-stage" id="pins-stage"></div>
+      <div class="axis-bar"></div>
+      <div class="axis-ticks">
+        <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
+        <span>6</span><span>7</span><span>8</span><span>9</span><span>10</span>
+      </div>
+    </div>
+
+    <!-- 段階式・対話ミッション -->
+    <div class="mission-card" id="mission-card">
+      <span class="mission-step-badge" id="mission-badge">ステップ1：まずは語る</span>
+      <div class="mission-main-text" id="mission-text"></div>
+      <div class="speech-hint-box" id="mission-hint"></div>
+      <button class="mission-next-btn" id="mission-next-btn" onclick="advanceDialogueStep()">
+        話し終わったら次へ進む ▶
+      </button>
+    </div>
+
+    <!-- リアルタイム共感スタンプ（全員の画面に飛ぶ） -->
+    <div class="stamp-bar">
+      <button class="stamp-btn" onclick="broadcastStamp('💡', 'なるほど！')">💡 なるほど！ <span class="stamp-count" id="cnt-0">0</span></button>
+      <button class="stamp-btn" onclick="broadcastStamp('🤝', 'わかる〜！')">🤝 わかる〜！ <span class="stamp-count" id="cnt-1">0</span></button>
+      <button class="stamp-btn" onclick="broadcastStamp('✨', 'いい視点！')">✨ いい視点！ <span class="stamp-count" id="cnt-2">0</span></button>
+    </div>
+
+    <button class="primary-btn" onclick="requestNextTopic()">
+      次のお題へいく！（班全員の画面が切り替わります）
+    </button>
+  </div>
+</div>
+
+<script>
+  // 5年生向けお題リスト
+  const TOPICS = [
+    {
+      q: "タイムマシンが1回だけ使えるなら、どっちに行く？",
+      left: "1：絶対「過去」に行く",
+      right: "10：絶対「未来」に行く"
+    },
+    {
+      q: "無人島に1つだけ持っていくなら、どんなもの？",
+      left: "1：生きのびるための道具",
+      right: "10：心が元気になる思い出の品"
+    },
+    {
+      q: "テストや試合の前日、どんな気持ちになりやすい？",
+      left: "1：ドキドキ緊張するタイプ",
+      right: "10：ワクワク楽しみになるタイプ"
+    },
+    {
+      q: "夏休みの宿題、どうやって進めるのが好き？",
+      left: "1：7月中に一気に終わらせる",
+      right: "10：毎日少しずつコツコツやる"
+    },
+    {
+      q: "新しいクラスやグループになったとき、どう動く？",
+      left: "1：自分からどんどん話しかける",
+      right: "10：まずは周りの様子をじっくり見る"
+    },
+    {
+      q: "「やさしい人」ってどんな人だと思う？",
+      left: "1：困っているときにすぐ助ける人",
+      right: "10：そっと見守って話を聞いてくれる人"
+    },
+    {
+      q: "休みの日のすごし方、どっちが好き？",
+      left: "1：外で思いっきり体を動かす",
+      right: "10：おうちでゆっくり好きなことをする"
+    }
+  ];
+
+  const AVATAR_COLORS = ["#1e88e5", "#e53935", "#43a047", "#fb8c00", "#8e24aa", "#00897b"];
+  const AVATAR_ICONS = ["🐶", "🐱", "🐰", "🐻", "🐼", "🦊"];
+
+  // 通信・状態管理変数
+  let peer = null;
+  let hostConn = null;        // 児童→先生への接続
+  let clientConns = {};       // 先生→全児童への接続マップ { peerId: conn }
+  let isTeacher = false;
+  let isSoloDemo = false;
+  let roomCode = "";
+  let myId = "";
+  let myName = "";
+  let myGroup = 1;
+  let selectedGroupBtn = 1;
+
+  // 先生側の全班データ
+  // groupsData[1..8] = { topicIndex: 0, phase: 'lobby'|'input'|'reveal', dialogueStep: 1, members: { id: { name, score, submitted, color, icon } }, stamps: [0,0,0] }
+  let groupsData = {};
+  let currentGroupState = null; // 児童側の自班データ
+
+  let timerSeconds = 240;
+  let timerInterval = null;
+
+  // 初期化：班選択ボタン生成
+  function initGroupButtons() {
+    const container = document.getElementById("group-selector");
+    container.innerHTML = "";
+    for (let g = 1; g <= 8; g++) {
+      const btn = document.createElement("button");
+      btn.className = "group-btn" + (g === 1 ? " selected" : "");
+      btn.innerText = `${g}班`;
+      btn.onclick = () => {
+        selectedGroupBtn = g;
+        document.querySelectorAll(".group-btn").forEach((b, idx) => {
+          b.classList.toggle("selected", idx + 1 === g);
+        });
+      };
+      container.appendChild(btn);
+    }
+  }
+
+  function showScreen(id) {
+    document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+  }
+
+  function startTimer() {
+    clearInterval(timerInterval);
+    timerSeconds = 240;
+    updateTimerDisplay();
+    timerInterval = setInterval(() => {
+      if (timerSeconds > 0) {
+        timerSeconds--;
+        updateTimerDisplay();
+      }
+    }, 1000);
+  }
+
+  function updateTimerDisplay() {
+    const m = String(Math.floor(timerSeconds / 60)).padStart(2, "0");
+    const s = String(timerSeconds % 60).padStart(2, "0");
+    document.getElementById("timer-display").innerText = `⏱ ${m}:${s}`;
+  }
+
+  // ==========================================
+  // 1. 先生（ホスト）モードの処理
+  // ==========================================
+  function selectTeacherRole() {
+    isTeacher = true;
+    roomCode = String(Math.floor(1000 + Math.random() * 9000));
+    const peerId = `grade5-dialogue-room-${roomCode}`;
+
+    for (let g = 1; g <= 8; g++) {
+      groupsData[g] = {
+        groupNum: g,
+        topicIndex: 0,
+        phase: "lobby",
+        dialogueStep: 1,
+        members: {},
+        stamps: [0, 0, 0]
+      };
+    }
+
+    showScreen("screen-teacher");
+    document.getElementById("teacher-room-code").innerText = roomCode;
+    document.getElementById("teacher-current-topic").innerText = TOPICS[0].q;
+    renderTeacherDashboard();
+
+    peer = new Peer(peerId);
+    peer.on("open", () => {
+      document.getElementById("teacher-status-text").innerText = "🟢 通信準備OK！児童の参加を待っています";
+      startTimer();
+    });
+    peer.on("error", (err) => {
+      document.getElementById("teacher-status-text").innerText = "⚠️ 通信エラーが発生しました。再読み込みしてください";
+      console.error(err);
+    });
+    peer.on("connection", (conn) => {
+      clientConns[conn.peer] = conn;
+      conn.on("data", (data) => handleTeacherReceive(conn, data));
+      conn.on("close", () => handleClientDisconnect(conn.peer));
+    });
+  }
+
+  function handleTeacherReceive(conn, msg) {
+    const gNum = msg.group;
+    const grp = groupsData[gNum];
+    if (!grp) return;
+
+    if (msg.type === "JOIN") {
+      const memberCount = Object.keys(grp.members).length;
+      grp.members[conn.peer] = {
+        id: conn.peer,
+        name: msg.name,
+        score: 5,
+        submitted: false,
+        color: AVATAR_COLORS[memberCount % AVATAR_COLORS.length],
+        icon: AVATAR_ICONS[memberCount % AVATAR_ICONS.length]
+      };
+      syncGroupToMembers(gNum);
+    }
+    else if (msg.type === "START_ROUND") {
+      grp.phase = "input";
+      grp.dialogueStep = 1;
+      grp.stamps = [0, 0, 0];
+      Object.values(grp.members).forEach(m => { m.submitted = false; m.score = 5; });
+      syncGroupToMembers(gNum);
+    }
+    else if (msg.type === "SUBMIT_SCORE") {
+      if (grp.members[conn.peer]) {
+        grp.members[conn.peer].score = msg.score;
+        grp.members[conn.peer].submitted = true;
+      }
+      // 班の全員が提出完了したら自動で結果オープン画面へ移行！
+      const membersArr = Object.values(grp.members);
+      if (membersArr.length > 0 && membersArr.every(m => m.submitted)) {
+        grp.phase = "reveal";
+        grp.dialogueStep = 1;
+      }
+      syncGroupToMembers(gNum);
+    }
+    else if (msg.type === "NEXT_DIALOGUE_STEP") {
+      grp.dialogueStep = Math.min(3, grp.dialogueStep + 1);
+      syncGroupToMembers(gNum);
+    }
+    else if (msg.type === "NEXT_TOPIC") {
+      grp.topicIndex = (grp.topicIndex + 1) % TOPICS.length;
+      grp.phase = "input";
+      grp.dialogueStep = 1;
+      grp.stamps = [0, 0, 0];
+      Object.values(grp.members).forEach(m => { m.submitted = false; m.score = 5; });
+      syncGroupToMembers(gNum);
+    }
+    else if (msg.type === "STAMP") {
+      grp.stamps[msg.idx]++;
+      // スタンプ演出を同じ班の全員に飛ばす
+      Object.keys(grp.members).forEach(pid => {
+        if (clientConns[pid] && clientConns[pid].open) {
+          clientConns[pid].send({
+            type: "STAMP_EFFECT",
+            emoji: msg.emoji,
+            label: msg.label,
+            senderName: msg.senderName,
+            stamps: grp.stamps
+          });
+        }
+      });
+    }
+
+    renderTeacherDashboard();
+  }
+
+  function handleClientDisconnect(peerId) {
+    delete clientConns[peerId];
+    for (let g = 1; g <= 8; g++) {
+      if (groupsData[g].members[peerId]) {
+        delete groupsData[g].members[peerId];
+        syncGroupToMembers(g);
+      }
+    }
+    renderTeacherDashboard();
+  }
+
+  function syncGroupToMembers(gNum) {
+    const grp = groupsData[gNum];
+    Object.keys(grp.members).forEach(pid => {
+      if (clientConns[pid] && clientConns[pid].open) {
+        clientConns[pid].send({
+          type: "STATE_UPDATE",
+          state: grp
+        });
+      }
+    });
+  }
+
+  function teacherChangeTopic() {
+    const nextIdx = (groupsData[1].topicIndex + 1) % TOPICS.length;
+    document.getElementById("teacher-current-topic").innerText = TOPICS[nextIdx].q;
+    for (let g = 1; g <= 8; g++) {
+      const grp = groupsData[g];
+      grp.topicIndex = nextIdx;
+      if (Object.keys(grp.members).length > 0) {
+        grp.phase = "input";
+        grp.dialogueStep = 1;
+        grp.stamps = [0, 0, 0];
+        Object.values(grp.members).forEach(m => { m.submitted = false; m.score = 5; });
+        syncGroupToMembers(g);
+      }
+    }
+    startTimer();
+    renderTeacherDashboard();
+  }
+
+  function renderTeacherDashboard() {
+    const grid = document.getElementById("teacher-groups-grid");
+    grid.innerHTML = "";
+    let total = 0;
+
+    for (let g = 1; g <= 8; g++) {
+      const grp = groupsData[g];
+      const members = Object.values(grp.members);
+      total += members.length;
+
+      const phaseLabel = members.length === 0 ? "待機中" :
+        grp.phase === "lobby" ? "集合中" :
+        grp.phase === "input" ? "選択中" : "対話中💬";
+
+      const card = document.createElement("div");
+      card.className = "t-group-card" + (members.length > 0 ? " active-group" : "");
+      card.innerHTML = `
+        <div class="t-group-header">
+          <span>${g}班 (${members.length}人)</span>
+          <span style="color:#1565c0; font-size:12px;">${phaseLabel}</span>
+        </div>
+        <div>
+          ${members.map(m => `<span class="t-member-tag ${m.submitted ? 'done' : ''}">${m.name}</span>`).join("")}
+        </div>
+      `;
+      grid.appendChild(card);
+    }
+    document.getElementById("teacher-total-count").innerText = `参加人数：${total}人`;
+  }
+
+  // ==========================================
+  // 2. 児童（ゲスト）モードの処理
+  // ==========================================
+  function selectStudentRole() {
+    isTeacher = false;
+    isSoloDemo = false;
+    showScreen("screen-join");
+  }
+
+  function joinRoom() {
+    const code = document.getElementById("join-room-code").value.trim();
+    const name = document.getElementById("join-player-name").value.trim();
+    const errEl = document.getElementById("join-error-msg");
+
+    if (!/^\d{4}$/.test(code)) {
+      errEl.innerText = "4桁の数字（合言葉）を正しく入れてね！";
+      return;
+    }
+    if (!name) {
+      errEl.innerText = "自分の名前を入力してね！";
+      return;
+    }
+
+    errEl.innerText = "先生の部屋に接続しています...";
+    document.getElementById("join-submit-btn").disabled = true;
+
+    roomCode = code;
+    myName = name;
+    myGroup = selectedGroupBtn;
+
+    peer = new Peer();
+    peer.on("open", (id) => {
+      myId = id;
+      hostConn = peer.connect(`grade5-dialogue-room-${roomCode}`);
+
+      hostConn.on("open", () => {
+        errEl.innerText = "";
+        const roomBadge = document.getElementById("header-room-badge");
+        roomBadge.style.display = "inline-block";
+        roomBadge.innerText = `部屋:${roomCode} / ${myGroup}班 / ${myName}`;
+
+        hostConn.send({
+          type: "JOIN",
+          group: myGroup,
+          name: myName
+        });
+        startTimer();
+      });
+
+      hostConn.on("data", (msg) => {
+        if (msg.type === "STATE_UPDATE") {
+          currentGroupState = msg.state;
+          renderStudentState();
+        } else if (msg.type === "STAMP_EFFECT") {
+          showFloatingStamp(msg.emoji, `${msg.senderName}：${msg.label}`);
+          updateStampCounts(msg.stamps);
+        }
+      });
+
+      hostConn.on("error", () => {
+        errEl.innerText = "部屋が見つかりませんでした。4桁の番号を確かめてね！";
+        document.getElementById("join-submit-btn").disabled = false;
+      });
+    });
+
+    peer.on("error", () => {
+      errEl.innerText = "接続に失敗しました。番号を確かめてもう一度押してね！";
+      document.getElementById("join-submit-btn").disabled = false;
+    });
+  }
+
+  function sendToHost(payload) {
+    if (isSoloDemo) {
+      handleDemoAction(payload);
+      return;
+    }
+    if (hostConn && hostConn.open) {
+      hostConn.send({ ...payload, group: myGroup });
+    }
+  }
+
+  function requestStartRound() {
+    sendToHost({ type: "START_ROUND" });
+  }
+
+  function updateSlider(val) {
+    const num = Number(val);
+    document.getElementById("slider-val").innerText = num;
+    const comments = {
+      1: "ぜったい左派！", 2: "かなり左寄り", 3: "どちらかといえば左",
+      4: "すこし左寄り", 5: "ちょうど真ん中くらい！", 6: "すこし右寄り",
+      7: "どちらかといえば右", 8: "かなり右寄り", 9: "すごく右派！", 10: "ぜったい右派！"
+    };
+    document.getElementById("slider-comment").innerText = comments[num];
+  }
+
+  function submitMyScore() {
+    const score = Number(document.getElementById("value-slider").value);
+    const btn = document.getElementById("submit-score-btn");
+    btn.disabled = true;
+    btn.innerText = "決定済み！ほかのメンバーを待っています...";
+    sendToHost({ type: "SUBMIT_SCORE", score: score });
+  }
+
+  function advanceDialogueStep() {
+    sendToHost({ type: "NEXT_DIALOGUE_STEP" });
+  }
+
+  function broadcastStamp(emoji, label) {
+    const idx = emoji === "💡" ? 0 : emoji === "🤝" ? 1 : 2;
+    sendToHost({ type: "STAMP", idx: idx, emoji: emoji, label: label, senderName: myName });
+  }
+
+  function requestNextTopic() {
+    sendToHost({ type: "NEXT_TOPIC" });
+  }
+
+  // 児童側画面レンダリング
+  function renderStudentState() {
+    const state = currentGroupState;
+    if (!state) return;
+
+    const members = Object.values(state.members);
+    const topic = TOPICS[state.topicIndex];
+
+    if (state.phase === "lobby") {
+      document.getElementById("lobby-group-title").innerText = `${state.groupNum}班の部屋`;
+      const listEl = document.getElementById("lobby-member-list");
+      listEl.innerHTML = members.map(m =>
+        `<div class="member-chip" style="background:${m.color}">${m.icon} ${m.name}</div>`
+      ).join("");
+      showScreen("screen-lobby");
+    }
+    else if (state.phase === "input") {
+      document.getElementById("topic-text-input").innerText = topic.q;
+      document.getElementById("scale-left-input").innerText = topic.left;
+      document.getElementById("scale-right-input").innerText = topic.right;
+
+      const me = state.members[myId];
+      const btn = document.getElementById("submit-score-btn");
+      if (me && me.submitted) {
+        btn.disabled = true;
+        btn.innerText = "決定済み！みんながえらぶのを待っています...";
+      } else {
+        btn.disabled = false;
+        btn.innerText = "この数字で決定する！";
+      }
+
+      const statusBar = document.getElementById("answer-status-bar");
+      statusBar.innerHTML = members.map(m =>
+        `<span class="status-pill ${m.submitted ? 'ready' : ''}">${m.name}：${m.submitted ? '決定OK!' : '考え中...'}</span>`
+      ).join("");
+
+      if (!document.getElementById("screen-input").classList.contains("active")) {
+        document.getElementById("value-slider").value = 5;
+        updateSlider(5);
+        showScreen("screen-input");
+      }
+    }
+    else if (state.phase === "reveal") {
+      document.getElementById("topic-text-reveal").innerText = topic.q;
+      document.getElementById("scale-left-reveal").innerText = topic.left;
+      document.getElementById("scale-right-reveal").innerText = topic.right;
+
+      updateStampCounts(state.stamps);
+
+      // 数直線ピン描画
+      const stage = document.getElementById("pins-stage");
+      stage.innerHTML = "";
+      const countAtScore = {};
+
+      members.forEach(p => {
+        const s = p.score;
+        const stackIndex = countAtScore[s] || 0;
+        countAtScore[s] = stackIndex + 1;
+
+        const leftPercent = ((s - 1) / 9) * 100;
+        const bottomPx = 8 + stackIndex * 38;
+
+        const pin = document.createElement("div");
+        pin.className = "pin-item";
+        pin.style.left = `${leftPercent}%`;
+        pin.style.bottom = `${bottomPx}px`;
+        pin.innerHTML = `
+          <div class="pin-bubble" style="background:${p.color}">${p.icon} ${p.name}</div>
+          <div class="pin-score" style="color:${p.color}">${s}</div>
+        `;
+        stage.appendChild(pin);
+      });
+
+      // ご要望②：段階的対話ミッション（まずは誰かが話し、それを受けて違う人がどう思うか話す）
+      renderDialogueMission(members, state.dialogueStep);
+      showScreen("screen-reveal");
+    }
+  }
+
+  function renderDialogueMission(members, step) {
+    const sorted = [...members].sort((a, b) => a.score - b.score);
+    const speaker1 = sorted[0]; // 一番左寄りの数字を選んだ人
+    const speaker2 = sorted[sorted.length - 1]; // 一番離れた（右寄りの）数字を選んだ人
+
+    const badge = document.getElementById("mission-badge");
+    const text = document.getElementById("mission-text");
+    const hint = document.getElementById("mission-hint");
+    const nextBtn = document.getElementById("mission-next-btn");
+
+    if (step === 1) {
+      badge.className = "mission-step-badge";
+      badge.innerText = "ステップ1：まずは自分の考えを語る";
+      text.innerHTML = `まずは <strong>「${speaker1.name}（数字：${speaker1.score}）」</strong> が、どうしてその数字にしたのか理由を話そう！`;
+      hint.innerHTML = `👂 聞く人のコツ：うなずきながら聞いて、話が終わったら下の「なるほど！」「わかる〜！」ボタンを押してあげよう！`;
+      nextBtn.style.display = "inline-flex";
+      nextBtn.innerText = `話し終わったら「ステップ2（受けとめて話す）」へ ▶`;
+    }
+    else if (step === 2) {
+      badge.className = "mission-step-badge step2";
+      badge.innerText = "ステップ2：話を受けとめて、違う考えを伝える";
+      if (speaker1.id === speaker2.id) {
+        text.innerHTML = `班のほかのメンバーも、今の話を聞いて思ったことや自分の数字の理由を順番に話そう！`;
+      } else {
+        text.innerHTML = `次は違う数字をえらんだ <strong>「${speaker2.name}（数字：${speaker2.score}）」</strong> のばん！今の話を聞いてどう思ったかと、自分の理由を話そう！`;
+      }
+      hint.innerHTML = `💬 話し方のヒント：「${speaker1.name}さんの『〜』という考えを聞いて、なるほどと思いました。わたしは〜なので ${speaker2.score} にしました！」`;
+      nextBtn.style.display = "inline-flex";
+      nextBtn.innerText = `話し終わったら「ステップ3（全員でフリートーク）」へ ▶`;
+    }
+    else {
+      badge.className = "mission-step-badge step3";
+      badge.innerText = "ステップ3：班のみんなで感想タイム";
+      text.innerHTML = `まだ話していない人も数字の理由を話して、「みんなの考えの共通点や発見」をみつけよう！`;
+      hint.innerHTML = `✨ 「いろんな考え方があるとおもしろいね！」と感じられたら大成功！`;
+      nextBtn.style.display = "none";
+    }
+  }
+
+  function updateStampCounts(stamps) {
+    if (!stamps) return;
+    [0, 1, 2].forEach(i => {
+      document.getElementById(`cnt-${i}`).innerText = stamps[i];
+    });
+  }
+
+  function showFloatingStamp(emoji, label) {
+    const el = document.createElement("div");
+    el.className = "floating-emoji";
+    el.innerText = `${emoji} ${label}`;
+    el.style.left = `${20 + Math.random() * 55}%`;
+    el.style.top = `65%`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 1500);
+  }
+
+  // ==========================================
+  // 3. 1人だけで動きを試すデモモード
+  // ==========================================
+  function startSoloDemoMode() {
+    isSoloDemo = true;
+    myId = "me";
+    myName = "あなた";
+    myGroup = 1;
+
+    const roomBadge = document.getElementById("header-room-badge");
+    roomBadge.style.display = "inline-block";
+    roomBadge.innerText = "デモモード（1班）";
+
+    currentGroupState = {
+      groupNum: 1,
+      topicIndex: 0,
+      phase: "lobby",
+      dialogueStep: 1,
+      stamps: [0, 0, 0],
+      members: {
+        me: { id: "me", name: "あなた", score: 5, submitted: false, color: "#1e88e5", icon: "🐶" },
+        bot1: { id: "bot1", name: "さくら", score: 2, submitted: true, color: "#e53935", icon: "🐱" },
+        bot2: { id: "bot2", name: "はると", score: 9, submitted: true, color: "#43a047", icon: "🐰" }
+      }
+    };
+    startTimer();
+    renderStudentState();
+  }
+
+  function handleDemoAction(payload) {
+    if (payload.type === "START_ROUND" || payload.type === "NEXT_TOPIC") {
+      if (payload.type === "NEXT_TOPIC") {
+        currentGroupState.topicIndex = (currentGroupState.topicIndex + 1) % TOPICS.length;
+      }
+      currentGroupState.phase = "input";
+      currentGroupState.dialogueStep = 1;
+      currentGroupState.stamps = [0, 0, 0];
+      currentGroupState.members.me.submitted = false;
+      currentGroupState.members.bot1.score = Math.floor(Math.random() * 4) + 1;
+      currentGroupState.members.bot2.score = Math.floor(Math.random() * 4) + 7;
+      renderStudentState();
+    }
+    else if (payload.type === "SUBMIT_SCORE") {
+      currentGroupState.members.me.score = payload.score;
+      currentGroupState.members.me.submitted = true;
+      currentGroupState.phase = "reveal";
+      renderStudentState();
+    }
+    else if (payload.type === "NEXT_DIALOGUE_STEP") {
+      currentGroupState.dialogueStep = Math.min(3, currentGroupState.dialogueStep + 1);
+      renderStudentState();
+    }
+    else if (payload.type === "STAMP") {
+      currentGroupState.stamps[payload.idx]++;
+      updateStampCounts(currentGroupState.stamps);
+      showFloatingStamp(payload.emoji, `${payload.senderName}：${payload.label}`);
+    }
+  }
+
+  // 起動時初期化
+  initGroupButtons();
+</script>
+</body>
+</html>
